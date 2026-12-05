@@ -2,7 +2,7 @@
    1) تخزين الصفحة للعمل دون اتصال.
    2) حفظ قائمة المنبهات وإظهار الإشعار في موعده حتى لو كانت الصفحة مجمّدة أو مغلقة (حسب دعم المتصفح).
    3) فتح التطبيق عند الضغط على الإشعار. */
-const CACHE = 'appointments-shell-v3';
+const CACHE = 'appointments-shell-v4';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const ICON = './icons/icon-192.png';
 
@@ -46,7 +46,10 @@ function alarmTitle(a) {
 }
 function alarmOptions(a) {
   const o = { body: a.snoozable ? 'اختر غفوة، أو أغلق الإشعار لإنهاء التنبيه' : '', icon: ICON, badge: ICON, tag: 'appointment-' + a.id, renotify: true, requireInteraction: true, vibrate: [300, 150, 300, 150, 600], lang: 'ar', dir: 'rtl', data: { id: a.id, name: a.title, snoozable: !!a.snoozable } };
-  if (a.snoozable) o.actions = [{ action: 'snooze5', title: 'غفوة 5 دقائق' }, { action: 'snooze60', title: 'غفوة ساعة' }];
+  if (a.snoozable) {
+    const max = (self.Notification && self.Notification.maxActions) || 2;
+    o.actions = max >= 3 ? [{ action: 'stop', title: 'إغلاق المنبه' }, { action: 'snooze5', title: 'غفوة 5 دقائق' }, { action: 'snooze60', title: 'غفوة ساعة' }] : [{ action: 'snooze5', title: 'غفوة 5 دقائق' }, { action: 'snooze60', title: 'غفوة ساعة' }];
+  }
   return o;
 }
 
@@ -165,6 +168,10 @@ self.addEventListener('notificationclick', event => {
       await rearm(d, at + ms);
       await notifyClients();
     })());
+    return;
+  }
+  if (event.action === 'stop' && d.id) {
+    event.waitUntil((async () => { await pushCommand({ type: 'stop', id: d.id, at: Date.now() }); await notifyClients(); })());
     return;
   }
   event.waitUntil((async () => {

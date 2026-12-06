@@ -1,1 +1,34 @@
 
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build
+        run: |
+          set -e
+          for z in *.zip; do [ -f "$z" ] && unzip -q -o "$z" -d unpacked; done
+          PROJECT=$(dirname "$(find . -name settings.gradle | head -n 1)")
+          (cd "$PROJECT" && gradle :app:assembleRelease --no-daemon --stacktrace)
+          cp "$PROJECT"/app/build/outputs/apk/release/app-release.apk mawaeed.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mawaeed-apk
+          path: mawaeed.apk
+      - name: Publish download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "build-${{ github.run_number }}" mawaeed.apk --title "المواعيد ${{ github.run_number }}" --notes "APK"
